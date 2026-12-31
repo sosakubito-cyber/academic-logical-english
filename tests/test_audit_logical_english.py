@@ -67,15 +67,43 @@ class TestAcademicLogicalEnglishAuditor(unittest.TestCase):
         )
         self.assertEqual(len([e for e in errs if e["gate"] == "L5_KEY_CONCEPT_WARRANT_LEDGER"]), 2)
 
-    def test_clean_two_sentence_and_warranted_because_pass(self):
-        errs2, _ = audit_assertion_unit(
+    def test_pre_subject_adjusted_for_gerund_and_mid_subject_comma_fail_l6(self):
+        errs_adj, _ = audit_assertion_unit(
             "S2",
             [
                 "Adjusted for consumption tax increases, the food CPI rises slowly to 2021.",
                 "The much faster rise from 2022 occurs after the estimation sample.",
             ],
+        )
+        self.assertIn("L6_SUBJECT_FIRST_SYNTAX", {e["gate"] for e in errs_adj})
+
+        errs_ger, _ = audit_assertion_unit(
+            "S7",
+            [
+                "Ordering Brent before retail gasoline separates oil from gasoline shocks.",
+                "Bayesian shrinkage lowers variance across 201 observations.",
+            ],
+        )
+        self.assertIn("L6_SUBJECT_FIRST_SYNTAX", {e["gate"] for e in errs_ger})
+
+        errs_mid, _ = audit_assertion_unit(
+            "S9",
+            [
+                "The total food CPI response to Brent, 0.0028 percent, is not significant,",
+                "but the gasoline part is positive and becomes significant with inflation.",
+            ],
+        )
+        self.assertIn("L6_SUBJECT_FIRST_SYNTAX", {e["gate"] for e in errs_mid})
+
+    def test_clean_two_sentence_and_warranted_because_pass(self):
+        errs2, _ = audit_assertion_unit(
+            "S2",
+            [
+                "Japan's food CPI rises only slowly from 2005 through 2021.",
+                "The much faster rise in food prices from 2022 occurs after the estimation sample.",
+            ],
             ledger_entry={
-                "load_bearing_keywords": ["food CPI", "consumption tax increases", "estimation sample"],
+                "load_bearing_keywords": ["food CPI", "2021", "estimation sample"],
                 "relation": "two_declarative_facts",
                 "warrant": "Descriptive timing shown directly in Figure 2(a); sample reason deferred to Slide 3.",
             },

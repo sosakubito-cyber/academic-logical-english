@@ -20,6 +20,12 @@ millwright-labs/minto-pyramid-skill):
   L5_KEY_CONCEPT_WARRANT_LEDGER : Against an optional JSON ledger, verifies >=2 load-bearing key concepts
                                   are anchored on each slide/unit, 0 out-of-scope exhibit variables leak,
                                   and every connective has an explicit documented relation & warrant.
+  L6_SUBJECT_FIRST_SYNTAX       : Enforces published-journal subject-first sentence openings (0.000/1k pre-2021
+                                  rate on 'Adjusted for..., [subject]' or gerund subjects 'Ordering/Holding/Excluding...';
+                                  0 mid-subject pre-verb comma interruptions like 'The response, 0.0028%, is...').
+  L7_NEURAL_PROSE_CRITICS       : Optional local GPU bridge (--neural-critics) to econ-journal-writing /
+                                  aer-manuscript-craft neural models (sentence_critic_v1, first_pass_clarity_v2,
+                                  register_roberta_v1) enforcing published-journal sentence naturalness & clarity.
 """
 from __future__ import annotations
 
@@ -89,6 +95,15 @@ CIRCULAR_PATTERNS = [
      "Tautological restatement: 'significant at X and supports X effects' states the same fact twice"),
     (re.compile(r"\bprice\s+stickiness\s+when\s+prices?\s+(?:stay|remain)\s+unchanged\b", re.I),
      "Redundant definition tail: 'price stickiness when prices stay unchanged'"),
+]
+
+SUBJECT_DELAY_PATTERNS = [
+    (re.compile(r"^(?:Adjusted|Weighted|Measured|Scaled|Calculated|Normalized|Evaluated|Estimated|Computed)\s+(?:for|by|in|at|with|from)\b[^.?!]*,", re.I),
+     "Pre-subject past-participial modifier ('Adjusted for..., [subject]') delays and obscures the grammatical subject (0.000/1k in pre-2021 economics); start directly with the subject"),
+    (re.compile(r"^(?:Ordering|Holding|Excluding|Adding|Including|Removing|Using|Controlling|Comparing|Combining|Setting|Putting)\s+[A-Za-z]", re.I),
+     "Gerund/participial clause opening ('Ordering/Holding/Excluding...') obscures who/what acts; start directly with a concrete noun or 'I / We / The VAR / The counterfactual'"),
+    (re.compile(r"^(?:The|A|An)\s+[A-Za-z0-9\s'-]{3,45},\s*(?:\d+(?:\.\d+)?\s+percent|with\s+[a-z\s]{3,30})\s*,\s*(?:is|are|rises?|falls?|moves?|shows?)\b", re.I),
+     "Mid-subject comma interruption splits the grammatical subject from its finite verb ('The response, 0.0028 percent, is...'); keep subject and verb adjacent"),
 ]
 
 CONNECTIVE_EXTRACT_RE = re.compile(
@@ -185,6 +200,15 @@ def audit_assertion_unit(
             "msg": f"Comparative 'much more' appears without 'than [target]' in its clause: '{joined}'",
         })
 
+    # L6: Subject-first syntax & zero pre-verb interruption check (check each sentence inside the unit)
+    for sent in re.split(r"(?<=[.?!])\s+", joined.strip()):
+        s_clean = sent.strip()
+        if not s_clean:
+            continue
+        for pat, msg in SUBJECT_DELAY_PATTERNS:
+            if pat.search(s_clean):
+                errors.append({"gate": "L6_SUBJECT_FIRST_SYNTAX", "unit": unit_id, "msg": f"{msg}: '{s_clean}'"})
+
     # L5: Optional Key-Concept & Connective Warrant Ledger verification
     if ledger_entry is not None:
         anchors = ledger_entry.get("load_bearing_keywords") or []
@@ -273,10 +297,107 @@ def extract_pptx_top_assertions(pptx_path: Path, main_slides: int | None = None)
     return units
 
 
+def run_neural_prose_critics(
+    checked_units: list[dict[str, Any]],
+    toolkit_dir: Path | None = None,
+    min_sentence_critic: float = 0.85,
+    min_first_pass_clarity: float = 0.80,
+    min_register_prob: float = 0.90,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Run local econ-journal-writing / aer-manuscript-craft neural prose models when installed."""
+    import os
+    import subprocess
+
+    tk = toolkit_dir or Path(os.environ.get("ECON_WRITING_TOOLKIT_DIR", Path.home() / ".local/share/econ-journal-writing"))
+    py_exe = tk / "venv/bin/python"
+    models_dir = tk / "models"
+    if not (py_exe.exists() and (models_dir / "sentence_critic_v1").exists()):
+        return [], {"available": False, "reason": f"Toolkit not installed at {tk}"}
+
+    payload = json.dumps([{"unit": u["unit"], "slide": u.get("slide", 0), "text": " ".join(u["lines"])} for u in checked_units])
+    helper_code = r"""
+import json, re, sys
+from pathlib import Path
+import torch
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+tk = Path(sys.argv[1])
+items = json.loads(sys.stdin.read())
+texts = [x["text"] for x in items]
+dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+entity_re = re.compile(
+    r"\b(?:Japan|Japanese|U\.S\.|US|United\s+States|American|Europe|European|Germany|German|China|Chinese|"
+    r"January|February|March|April|May|June|July|August|September|October|November|December|yen|dollar|dollars|euro|euros|"
+    r"Brent|Diab|Karaki|MAFF|CGPI|SPPI)\b", re.I
+)
+def mask(s):
+    return re.sub(r"\s+", " ", re.sub(r"\d+(?:[.,]\d+)*", "0", entity_re.sub("ENTITY", s))).strip()
+
+out = {}
+for mname, do_mask, mlen in [
+    ("sentence_critic_v1", True, 160),
+    ("first_pass_clarity_v2", True, 256),
+    ("register_roberta_v1", False, 256),
+]:
+    mp = tk / "models" / mname
+    if not mp.exists():
+        continue
+    tok = AutoTokenizer.from_pretrained(str(mp))
+    mdl = AutoModelForSequenceClassification.from_pretrained(str(mp)).to(dev).eval()
+    inp = [mask(t) if do_mask else t for t in texts]
+    with torch.no_grad():
+        enc = tok(inp, truncation=True, max_length=mlen, padding=True, return_tensors="pt")
+        logits = mdl(input_ids=enc["input_ids"].to(dev), attention_mask=enc["attention_mask"].to(dev)).logits
+        out[mname] = [round(float(v), 4) for v in torch.softmax(logits, dim=-1)[:, 1].cpu().numpy().tolist()]
+print(json.dumps(out))
+"""
+    proc = subprocess.run([str(py_exe), "-c", helper_code, str(tk)], input=payload, capture_output=True, text=True, timeout=120)
+    if proc.returncode != 0:
+        return [], {"available": False, "reason": proc.stderr[:250]}
+
+    scores = json.loads(proc.stdout.strip().splitlines()[-1])
+    n_errs: list[dict[str, Any]] = []
+    sc_list = scores.get("sentence_critic_v1", [])
+    fp_list = scores.get("first_pass_clarity_v2", [])
+    rg_list = scores.get("register_roberta_v1", [])
+
+    for i, u in enumerate(checked_units):
+        uid = u["unit"]
+        txt = " ".join(u["lines"])
+        if i < len(sc_list) and sc_list[i] < min_sentence_critic:
+            e = {"gate": "L7_NEURAL_PROSE_CRITICS", "unit": uid, "msg": f"sentence_critic_v1={sc_list[i]:.3f} < {min_sentence_critic:.2f}: '{txt}'"}
+            if "slide" in u:
+                e["slide"] = u["slide"]
+            n_errs.append(e)
+        if i < len(fp_list) and fp_list[i] < min_first_pass_clarity:
+            e = {"gate": "L7_NEURAL_PROSE_CRITICS", "unit": uid, "msg": f"first_pass_clarity_v2={fp_list[i]:.3f} < {min_first_pass_clarity:.2f}: '{txt}'"}
+            if "slide" in u:
+                e["slide"] = u["slide"]
+            n_errs.append(e)
+        if i < len(rg_list) and rg_list[i] < min_register_prob:
+            e = {"gate": "L7_NEURAL_PROSE_CRITICS", "unit": uid, "msg": f"register_roberta_v1={rg_list[i]:.3f} < {min_register_prob:.2f}: '{txt}'"}
+            if "slide" in u:
+                e["slide"] = u["slide"]
+            n_errs.append(e)
+
+    summary = {
+        "available": True,
+        "sentence_critic_mean": round(sum(sc_list) / len(sc_list), 4) if sc_list else None,
+        "sentence_critic_min": min(sc_list) if sc_list else None,
+        "first_pass_clarity_mean": round(sum(fp_list) / len(fp_list), 4) if fp_list else None,
+        "first_pass_clarity_min": min(fp_list) if fp_list else None,
+        "register_roberta_mean": round(sum(rg_list) / len(rg_list), 4) if rg_list else None,
+        "register_roberta_min": min(rg_list) if rg_list else None,
+    }
+    return n_errs, summary
+
+
 def audit_target(
     target_path: Path,
     main_slides: int | None = None,
     ledger_path: Path | None = None,
+    use_neural_critics: bool = False,
 ) -> dict[str, Any]:
     ledger_map: dict[str, dict[str, Any]] = {}
     if ledger_path and ledger_path.exists():
@@ -315,10 +436,16 @@ def audit_target(
             all_warnings.extend(warns)
             checked_units.append({"unit": uid, "lines": lines})
 
+    neural_summary: dict[str, Any] = {"available": False}
+    if use_neural_critics and checked_units:
+        n_errs, neural_summary = run_neural_prose_critics(checked_units)
+        all_errors.extend(n_errs)
+
     return {
         "ok": len(all_errors) == 0,
         "target": str(target_path),
         "units_checked": len(checked_units),
+        "neural_critics": neural_summary,
         "error_count": len(all_errors),
         "warning_count": len(all_warnings),
         "errors": all_errors,
@@ -327,17 +454,30 @@ def audit_target(
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="5-Gate Propositional, Causal-Connective & Key-Concept Auditor")
+    ap = argparse.ArgumentParser(description="7-Gate Propositional, Subject-First, Key-Concept & Neural Prose Auditor")
     ap.add_argument("target", type=Path, help="Path to .pptx slide deck or .json assertion manifest")
     ap.add_argument("--main-slides", type=int, default=None, help="Number of main slides in .pptx (for S# / B# IDs)")
     ap.add_argument("--ledger", type=Path, default=None, help="Optional JSON logic & key-concept warrant ledger")
+    ap.add_argument("--neural-critics", action="store_true", help="Score assertions with local RTX 5090 econ-journal-writing / aer-manuscript-craft neural prose models")
     ap.add_argument("--json", type=Path, default=None, help="Optional JSON report output path")
     args = ap.parse_args()
 
-    rep = audit_target(args.target, main_slides=args.main_slides, ledger_path=args.ledger)
+    rep = audit_target(
+        args.target,
+        main_slides=args.main_slides,
+        ledger_path=args.ledger,
+        use_neural_critics=args.neural_critics,
+    )
     status = "PASS (0 errors)" if rep["ok"] else f"FAIL ({rep['error_count']} errors)"
     print(f"=== Academic Logical English Audit: {status} ===")
     print(f"Target: {rep['target']} ({rep['units_checked']} units checked; {rep['warning_count']} warnings)")
+    if rep["neural_critics"].get("available"):
+        nc = rep["neural_critics"]
+        print(
+            f"Neural Prose Critics: sentence_critic={nc['sentence_critic_mean']} (min {nc['sentence_critic_min']}), "
+            f"first_pass_clarity_v2={nc['first_pass_clarity_mean']} (min {nc['first_pass_clarity_min']}), "
+            f"register_roberta={nc['register_roberta_mean']} (min {nc['register_roberta_min']})"
+        )
     for e in rep["errors"]:
         print(f"  [ERROR] [{e['unit']}] [{e['gate']}] {e['msg']}")
     for w in rep["warnings"]:

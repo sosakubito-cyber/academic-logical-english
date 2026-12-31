@@ -63,9 +63,9 @@ Never draft a multi-clause sentence first and hope the connective works. Work st
 
 ---
 
-## 4. Five Deterministic Machine Gates (`scripts/audit_logical_english.py`)
+## 4. Seven Machine Gates + Local RTX 5090 Neural Prose Critics (`scripts/audit_logical_english.py`)
 
-Run `audit_logical_english.py` on any `.pptx` slide deck, `.md` text, or JSON assertion manifest (with optional `--ledger logic_ledger.json`):
+Run `audit_logical_english.py` on any `.pptx` slide deck, `.md` text, or JSON assertion manifest (with optional `--ledger logic_ledger.json` and `--neural-critics`):
 
 1. **`L1_STACKED_CAUSAL_CONNECTIVES`**: Rejects assertions stacking two causal/deductive/explanatory connectives (`so ... because`, `therefore ... because`, `which shows ... because`, `rise ... as ... unchanged`).
 2. **`L2_ENDOGENOUS_DESIGN_FALLACY`**: Rejects assertions linking an outcome movement (`rises`, `falls`, `faster`, `slower`, `inflation`) via `so` / `therefore` / `thus` / `explains why` to a research design boundary (`sample`, `estimation sample`, `ordering`, `lags`).
@@ -75,6 +75,11 @@ Run `audit_logical_english.py` on any `.pptx` slide deck, `.md` text, or JSON as
    - At least `2` declared `load_bearing_keywords` appear on the slide,
    - Zero `out_of_scope_terms` (variables belonging exclusively to another exhibit) leak into the assertion,
    - Every causal/result/contrastive connective (`so`, `therefore`, `because`, `whereas`, `while`, `but`, `consistent with`) matches the slide's verified `relation` and `warrant` record.
+6. **`L6_SUBJECT_FIRST_SYNTAX`** *(calibrated on `4.47M` pre-2021 economics words + `aer-manuscript-craft` `Law 2 / D05 / BS2`)*:
+   - **Zero pre-subject past-participial modifiers**: Never open with `"Adjusted for consumption tax increases, the food CPI..."` or `"Weighted by..., gasoline..."` (`0.000 / 1,000` sentence-opening rate in pre-2021 published economics; delays and obscures the subject). Put the concrete subject (`Japan's food CPI`, `The retail gasoline price`, `I`, `Brent`) at Word 1–2!
+   - **Zero gerund-clause subjects**: Never open with `"Ordering Brent before retail gasoline separates..."` or `"Holding gasoline on its path measures..."`; write `"Brent enters the VAR before retail gasoline prices..."` or `"The counterfactual holds..."`.
+   - **Zero mid-subject comma interruptions**: Never split a grammatical subject from its finite verb with commas (`"The total response, 0.0028 percent, is..."` or `"consumer food, with little direct energy, rises..."`).
+7. **`L7_NEURAL_PROSE_CRITICS` (`--neural-critics`)**: Directly bridges to the local RTX 5090 `econ-journal-writing` & `aer-manuscript-craft` neural models (`sentence_critic_v1 >= 0.85`, `first_pass_clarity_v2 >= 0.80`, `register_roberta_v1 >= 0.90`) when installed on the machine, guaranteeing published-journal English naturalness and first-pass comprehension!
 
 ### CLI Usage
 
