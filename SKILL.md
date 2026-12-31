@@ -1,0 +1,87 @@
+---
+name: academic-logical-english
+description: Write, audit, and repair English academic assertions, slide headlines, abstracts, and empirical paragraphs so every clause, connective (so, therefore, because, whereas, while, which shows, consistent with), and key-concept anchor satisfies strict propositional, causal, and econometric logic. Synthesizes 9 OSS writing/logic skills with Toulmin Claim-Data-Warrant, Williams & Colomb cohesion, Minto vertical/horizontal logic, and Cochrane/Shapiro empirical inference bounds.
+---
+
+# Academic Logical English (`academic-logical-english`)
+
+**Truth of the logical relation comes before surface fluency.**  
+Large language models routinely write smooth two-clause sentences whose individual facts are true while the **connective joining them (`so`, `therefore`, `because`, `as`, `which shows`, `which means`, `which explains`, `whereas`) is false, circular, or econometrically invalid**.
+
+A slide or paragraph does **not** need to explain the entire paper at once, **but every unit must carry its own load-bearing keywords and key concepts (`2–4` anchors)** and connect them only with relations that the exhibit or research design actually warrants. When two facts belong on the same slide without a valid deductive or causal link between them, **write two crisp declarative sentences (`Sentence 1. Sentence 2.`) instead of inventing a connective**.
+
+---
+
+## 1. Open-Source Skills Synthesized (Why Each Alone Is Necessary but Insufficient)
+
+| OSS Skill / Linter | License | Core Strength Adopted | Logical Blind Spot Closed Here |
+| :--- | :---: | :--- | :--- |
+| **`WenyuChiou/academic-writing-skills`** | MIT | Connective test (`structure-and-flow-review.md`): state both propositions and their relation in plain words; *"Never repair a gap by adding a connective."* | Designed for body paragraphs where missing premises can be inserted; 2-line slide headlines have no room for extra premises and need the **Two-Sentence Split Rule**. |
+| **`hanlulong/econ-slides-skill`** | MIT | Economist headline truth test (`slide-rules.md`): *"If the evidence does not carry a causal verb, change the verb and keep the number."* | Checks the headline against the exhibit, but not **Clause 1 against Clause 2** (both clauses can be true while `"so"` between them is false). |
+| **`hanlulong/econ-writing-skill`** | MIT | Synthesizes 50+ economist guides (Cochrane, McCloskey, Shapiro, Head, Goldin & Katz): concrete magnitudes, active verbs, zero throat-clearing. | Stylistic push for punchy active verbs can turn descriptive co-movement or an untested cost share into an unwarranted causal claim unless gated by a warrant check first. |
+| **`tyroneross/pyramid-principle`** | Apache-2.0 | `pyramid-audit` rule: never invent a motive or cause to fill a gap; flag unsupported jumps from chronology to cause. | Lacks econometric design rules (e.g., endogenous sample truncation on `Y`, recursive ordering vs. lag forecast errors, precision vs. effect size). |
+| **`millwright-labs/minto-pyramid-skill`** | MIT | Answer-first Minto Pyramid, SCQA, vertical logic (support answers the question raised) and horizontal logic (peers share one dimension). | Executive persuasion favors one sweeping verdict, which can accidentally suppress insignificant main estimates or mixed results in academic defenses. |
+| **`K-Dense-AI/claude-scientific-writer`** | MIT | Strict claim-to-source provenance and IMRaD scope boundaries. | Paper-wide provenance confirms a fact exists *somewhere* in the manuscript, not that *this specific exhibit* shows it (preventing cross-slide variable leaks). |
+| **`vale-cli/vale` + `proselint` + `write-good`** | MIT / BSD | Deterministic CI linting for weasel words, redundant pairs, and empty adverbs. | Surface pattern matching cannot distinguish valid exogenous `"because"` from endogenous `"so"` without a structured **Connective & Concept Warrant Ledger**. |
+| **`econ-journal-writing`** | Local | Williams & Colomb (*Style*) Old-to-New cohesion, pre-2021 economist lexicon, zero dashes and zero participial `-ing` tails (`", showing..."`). | **Cohesion is not coherence**: two clauses can relay words smoothly while committing a *non sequitur* or circular restatement. |
+| **Formal Argumentation Canon** *(Toulmin; standard textbook logic)* | Public domain concepts | Explicit `Premise (Data) -> Warrant -> Claim (with Qualifier)` reconstruction and checking for *non sequitur*, *post hoc*, and *petitio principii* (circularity). | Adapted specifically to empirical & econometric research designs (exogenous cutoffs, identification vs. estimation, tested vs. untested mechanisms). |
+
+---
+
+## 2. The 5-Step Pre-Connective Authoring Protocol
+
+Never draft a multi-clause sentence first and hope the connective works. Work strictly in this order:
+
+1. **Lock the Unit's Key Concepts (`2–4` Load-Bearing Anchors)**:
+   - List the `2–4` keywords or concepts that a listener/reader **must** register on *this* specific slide or paragraph (e.g., on a motivating outcome chart: *consumption-tax adjustment*, *food CPI*, *slow pre-2021 rise vs. post-2022 rise*, *estimation sample boundary*). Do **not** drag in explanations that belong to the next slide.
+2. **Write Atomic Declarative Facts First**:
+   - Write one plain, standalone sentence for each top concept (`Fact A.` / `Fact B.`). Verify every number, unit, shock size, and statistical significance label against the exhibit.
+3. **Classify the True Logical Relation & Name Its Warrant**:
+   - Ask: what is the true relation between `Fact A` and `Fact B`? (`Cause`, `Deductive Result`, `Same-Dimension Contrast`, `Same-Unit Comparison`, `Definition`, `Parallel Addition`, or **`None / Separate Choices`**).
+   - Name where the warrant lives: *(a) visible in this exhibit*, *(b) true by mathematical definition or author's exogenous research design*, or *(c) untested mechanism / evidence on another slide*.
+4. **Choose Grammar to Match the Warrant (The Two-Sentence Default)**:
+   - If the relation is **`None / Separate Choices`** (e.g., Slide 2 shows timing of food CPI while Slide 3 shows the subsidy cutoff; or Sentence 1 states Cholesky identification while Sentence 2 states Bayesian estimation), **keep two crisp declarative sentences (`Fact A. Fact B.`)**!
+   - Join with a connective **only** when the connective's truth condition in Section 3 holds without unstated premises.
+5. **Run the Deletion & Reversal Tests**:
+   - **Deletion Test**: Delete the second clause (`which means...`, `which shows...`). If no concrete new concept or fact is lost, the clause was circular filler — replace it with a real key concept.
+   - **Reversal / Hostile-Examiner Test**: Ask *"Could a referee read `A, so B` or `A because B` as claiming that we selected the sample on the outcome, proved an untested mechanism, or deduced orthogonality from lag length?"* If yes, split or re-qualify (`is consistent with`).
+
+---
+
+## 3. Connective Truth-Table Contract (8 Rules)
+
+| Connective Group | Valid **ONLY** When | Classic AI / Student Fallacy (`FAIL`) | Mandatory Repair |
+| :--- | :--- | :--- | :--- |
+| **1. Deductive / Causal Result** (`so`, `therefore`, `thus`, `hence`) | Clause 1 alone (plus mathematical definition) entails Clause 2 with zero unstated empirical premises. | *"The food CPI rises faster from 2022, **so** the sample through 2021 examines pass-through before 2022."* (Implies endogenous sample selection on `Y`!) | State two factual sentences on Slide 2; state the true exogenous `"because the petroleum subsidy began in January 2022"` on Slide 3. |
+| **2. Direct Cause** (`because`, `since`, `as`, `explains why`) | The cause is an **exogenous design rule**, institutional statute, mathematical identity, or **directly tested** estimate on this slide. | *"Consumer food rises by 0.012 percent **because** direct energy is 1.8 percent."* (Price stickiness also matters, and neither mechanism is estimated in that table.) | Reserve `"because"` for design/algebra (`"orthogonal to Brent because Brent is ordered first"`). For untested mechanisms, use `"is consistent with"` or a descriptive modifier (`"consumer food, with little direct energy, rises..."`). |
+| **3. Relative Comment** (`which means`, `which shows`, `which explains`, `which reflects`, `which measures`) | `"Which"` has one unambiguous antecedent and introduces a **genuinely new** implication rather than restating Clause 1 in synonyms. | *"Gasoline growth is weighted by the 1.93% expenditure share, **which measures** its weight in spending."* / *"SD is 0.65%, **which explains** smaller monthly moves."* | Fails the Deletion Test (100% circular). Replace Clause 2 with a distinct key concept (`"The VAR uses monthly growth in Brent, constant-tax gasoline, and food CPI. Gasoline growth is weighted by its expenditure share (mean 1.93 percent)."`). |
+| **4. Contrast** (`whereas`, `while`, `but`, `although`) | Both sides are compared along **the exact same dimension** (size vs. size, speed vs. speed, significance vs. significance). | *"Fruits have wide intervals, **whereas** beverages show small responses."* (Compares *precision* on the left with *point-estimate magnitude* on the right!) | Either compare on one shared dimension, or split into two clean sentences (`"After an oil price shock, fruits have wide intervals over 24 months. Cooked food, beverages, and alcoholic beverages show small responses."`). |
+| **5. Comparative** (`more than`, `less than`, `compared with`, `wider than`) | Both compared items, the shock unit (`1%` vs `1 SD`), and the horizon are explicit and visible on the slide. | *"Imported food prices rise **much more** after an oil shock, whereas freight rises much less."* (`"much more"` dangles before its target, and compares twice.) | Make the comparison once with an explicit target (`"Imported food prices rise clearly after an oil price shock, whereas road freight and consumer food rise much less."`). |
+| **6. Parallel Addition** (`and`, `also`, `;`) | Two peer facts belong to the same level of analysis and neither is smuggled in as proof of the other. | *"Ordering Brent first separates shocks, **and** Bayesian shrinkage estimates 37 parameters."* (Conflates structural identification with finite-sample estimation.) | Use two declarative sentences so identification and estimation stand cleanly as distinct methodological choices. |
+| **7. Stacked Connectives** (`so ... because`, `therefore ... as`, `which ... when`) | **Almost never valid** in a 2-line headline or topic assertion: blurs what proves the verdict vs. what explains the mechanism. | *"Cheese shows the opposite, **so** H3 is not supported **because** domestic foods use imported inputs."* (Mixes empirical refutation with an untested mechanism.) | Keep **one** logical step per assertion (`"Imported beef rises more than domestic beef, but cheese shows the opposite. H3 on import dependence is therefore not supported."`) and explain the imported-feed mechanism in speech or table notes. |
+| **8. Temporal Sequence** (`before`, `after`, `until`, `through`, `from`) | Descriptive plots use timing prepositions without smuggling causal verbs; causal verbs (`raises`, `moves`) appear only for identified shock responses. | Treating descriptive time-series co-movement or post-2022 timing as a structural shock estimate. | Use `"follows"`, `"stays within"`, `"occurs after"` on descriptive plots; use `"raises"`, `"response to"` on identified IRF/SVAR exhibits. |
+
+---
+
+## 4. Five Deterministic Machine Gates (`scripts/audit_logical_english.py`)
+
+Run `audit_logical_english.py` on any `.pptx` slide deck, `.md` text, or JSON assertion manifest (with optional `--ledger logic_ledger.json`):
+
+1. **`L1_STACKED_CAUSAL_CONNECTIVES`**: Rejects assertions stacking two causal/deductive/explanatory connectives (`so ... because`, `therefore ... because`, `which shows ... because`, `rise ... as ... unchanged`).
+2. **`L2_ENDOGENOUS_DESIGN_FALLACY`**: Rejects assertions linking an outcome movement (`rises`, `falls`, `faster`, `slower`, `inflation`) via `so` / `therefore` / `thus` / `explains why` to a research design boundary (`sample`, `estimation sample`, `ordering`, `lags`).
+3. **`L3_CIRCULAR_TAUTOLOGY`**: Tokenizes content stems on both sides of `which (means|shows|explains|measures|reflects|implies)` or `because / as` and rejects circular restatements (`weighted ... share -> measures ... weight`, `significant at 24 months -> support 24-month effects`, `volatility/SD -> explains smaller moves`, `rise -> as prices stay unchanged`).
+4. **`L4_COMPARATIVE_AND_SENTENCE_FORM`**: Verifies clean sentence punctuation (either `Sentence 1. Sentence 2.` with proper initial capitals on both sentences, or `Clause 1,/; clause 2.`) and flags dangling comparatives (`more`/`less` without `than`/`compared` or cross-clause target).
+5. **`L5_KEY_CONCEPT_AND_WARRANT_LEDGER`**: When `--ledger logic_ledger.json` is supplied, machine-verifies for every slide/unit that:
+   - At least `2` declared `load_bearing_keywords` appear on the slide,
+   - Zero `out_of_scope_terms` (variables belonging exclusively to another exhibit) leak into the assertion,
+   - Every causal/result/contrastive connective (`so`, `therefore`, `because`, `whereas`, `while`, `but`, `consistent with`) matches the slide's verified `relation` and `warrant` record.
+
+### CLI Usage
+
+```bash
+# Audit a PowerPoint deck + its Slide Logic & Key-Concept Warrant Ledger
+uv run python3 scripts/audit_logical_english.py deck.pptx --ledger logic_ledger.json --json logic_audit.json
+
+# Run self-tests
+python3 -m unittest discover -s tests -v
+```

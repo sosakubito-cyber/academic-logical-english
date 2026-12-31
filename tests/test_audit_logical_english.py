@@ -1,0 +1,101 @@
+import unittest
+
+from scripts.audit_logical_english import audit_assertion_unit
+
+
+class TestAcademicLogicalEnglishAuditor(unittest.TestCase):
+    def test_false_so_endogenous_sample_selection_on_slide2_fails(self):
+        errs, _ = audit_assertion_unit(
+            "S2",
+            [
+                "The food CPI rises only slowly until 2021 and much faster from 2022,",
+                "so the sample through 2021 examines pass-through before the 2022 price rise.",
+            ],
+        )
+        gates = {e["gate"] for e in errs}
+        self.assertIn("L2_ENDOGENOUS_DESIGN_FALLACY", gates)
+
+    def test_circular_which_measures_and_stacked_so_because_fail(self):
+        errs6, _ = audit_assertion_unit(
+            "S6",
+            [
+                "Gasoline price growth is weighted by the 1.93 percent household expenditure share,",
+                "which measures the direct weight of gasoline changes in household spending.",
+            ],
+        )
+        self.assertIn("L3_CIRCULAR_TAUTOLOGY", {e["gate"] for e in errs6})
+
+        errs10, _ = audit_assertion_unit(
+            "S10",
+            [
+                "A gasoline shock significantly raises fish and seafood, meats, and oils,",
+                "while meals outside the home rise by 0.004 percent as prices stay unchanged.",
+            ],
+        )
+        self.assertIn("L1_STACKED_CAUSAL_CONNECTIVES", {e["gate"] for e in errs10})
+
+        errs12, _ = audit_assertion_unit(
+            "S12",
+            [
+                "Imported beef rises more than domestic beef, while cheese shows the opposite,",
+                "so H3 is not supported because domestic foods also use imported inputs.",
+            ],
+        )
+        self.assertIn("L1_STACKED_CAUSAL_CONNECTIVES", {e["gate"] for e in errs12})
+
+        errs_b3, _ = audit_assertion_unit(
+            "B3",
+            [
+                "Structural shocks are unexpected monthly forecast errors rather than policy changes,",
+                "so the gasoline shock measures retail changes orthogonal to current Brent in yen.",
+            ],
+        )
+        self.assertIn("L2_ENDOGENOUS_DESIGN_FALLACY", {e["gate"] for e in errs_b3})
+
+    def test_ledger_catches_missing_concepts_and_out_of_scope_leak(self):
+        errs, _ = audit_assertion_unit(
+            "B12",
+            [
+                "Monthly Brent and constant-tax gasoline growth rates fluctuate across the sample,",
+                "and show no simple one-to-one monthly correlation with aggregate food CPI inflation.",
+            ],
+            ledger_entry={
+                "load_bearing_keywords": ["monthly Brent growth", "constant-tax gasoline growth", "January 2022 subsidy"],
+                "min_anchors": 3,
+                "out_of_scope_terms": ["food CPI"],
+            },
+        )
+        self.assertEqual(len([e for e in errs if e["gate"] == "L5_KEY_CONCEPT_WARRANT_LEDGER"]), 2)
+
+    def test_clean_two_sentence_and_warranted_because_pass(self):
+        errs2, _ = audit_assertion_unit(
+            "S2",
+            [
+                "Adjusted for consumption tax increases, the food CPI rises slowly to 2021.",
+                "The much faster rise from 2022 occurs after the estimation sample.",
+            ],
+            ledger_entry={
+                "load_bearing_keywords": ["food CPI", "consumption tax increases", "estimation sample"],
+                "relation": "two_declarative_facts",
+                "warrant": "Descriptive timing shown directly in Figure 2(a); sample reason deferred to Slide 3.",
+            },
+        )
+        self.assertEqual(errs2, [])
+
+        errs3, _ = audit_assertion_unit(
+            "S3",
+            [
+                "Constant-tax retail gasoline follows Brent in yen closely through 2021.",
+                "The sample ends there because the petroleum subsidy began in January 2022.",
+            ],
+            ledger_entry={
+                "load_bearing_keywords": ["constant-tax retail gasoline", "Brent in yen", "petroleum subsidy", "January 2022"],
+                "relation": "exogenous_design_cause",
+                "warrant": "Author's exogenous sample boundary rule motivated by the January 2022 government petroleum subsidy.",
+            },
+        )
+        self.assertEqual(errs3, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
