@@ -26,6 +26,9 @@ millwright-labs/minto-pyramid-skill):
   L7_NEURAL_PROSE_CRITICS       : Optional local GPU bridge (--neural-critics) to econ-journal-writing /
                                   aer-manuscript-craft neural models (sentence_critic_v1, first_pass_clarity_v2,
                                   register_roberta_v1) enforcing published-journal sentence naturalness & clarity.
+  L8_NO_VAGUE_SCORECARD         : Bans vague hypothesis-scorecard hedging ('partially supported', 'partly support',
+                                  'mixed support/evidence') so opening preview and conclusion assertions state
+                                  explicitly what is statistically significant, what is not, and the core message.
 """
 from __future__ import annotations
 
@@ -104,6 +107,13 @@ SUBJECT_DELAY_PATTERNS = [
      "Gerund/participial clause opening ('Ordering/Holding/Excluding...') obscures who/what acts; start directly with a concrete noun or 'I / We / The VAR / The counterfactual'"),
     (re.compile(r"^(?:The|A|An)\s+[A-Za-z0-9\s'-]{3,45},\s*(?:\d+(?:\.\d+)?\s+percent|with\s+[a-z\s]{3,30})\s*,\s*(?:is|are|rises?|falls?|moves?|shows?)\b", re.I),
      "Mid-subject comma interruption splits the grammatical subject from its finite verb ('The response, 0.0028 percent, is...'); keep subject and verb adjacent"),
+]
+
+VAGUE_SCORECARD_PATTERNS = [
+    (re.compile(r"\b(?:partially|partly|somewhat)\s+support(?:s|ed|ing)?\b", re.I),
+     "Vague hypothesis-scorecard hedging ('partially/partly supported') hides what is genuinely statistically significant vs. not significant and obscures the core message; name the exact significant and insignificant findings directly"),
+    (re.compile(r"\bmixed\s+(?:support|evidence)\b", re.I),
+     "Vague scorecard hedging ('mixed support/evidence') obscures which concrete estimates are statistically significant vs. not significant; state the exact contrast directly"),
 ]
 
 CONNECTIVE_EXTRACT_RE = re.compile(
@@ -208,6 +218,11 @@ def audit_assertion_unit(
         for pat, msg in SUBJECT_DELAY_PATTERNS:
             if pat.search(s_clean):
                 errors.append({"gate": "L6_SUBJECT_FIRST_SYNTAX", "unit": unit_id, "msg": f"{msg}: '{s_clean}'"})
+
+    # L8: Zero vague hypothesis-scorecard hedging ('partially supported', 'mixed support/evidence')
+    for pat, msg in VAGUE_SCORECARD_PATTERNS:
+        if pat.search(joined):
+            errors.append({"gate": "L8_NO_VAGUE_SCORECARD", "unit": unit_id, "msg": f"{msg}: '{joined}'"})
 
     # L5: Optional Key-Concept & Connective Warrant Ledger verification
     if ledger_entry is not None:

@@ -95,6 +95,25 @@ class TestAcademicLogicalEnglishAuditor(unittest.TestCase):
         )
         self.assertIn("L6_SUBJECT_FIRST_SYNTAX", {e["gate"] for e in errs_mid})
 
+    def test_vague_partially_supported_scorecard_fails_l8(self):
+        errs_s13, _ = audit_assertion_unit(
+            "S13",
+            [
+                "These results partially support H1 and H2, whereas they do not support H3.",
+                "Higher crude oil prices before 2022 appear more clearly in farm input prices.",
+            ],
+        )
+        self.assertIn("L8_NO_VAGUE_SCORECARD", {e["gate"] for e in errs_s13})
+
+        errs_clean_s13, _ = audit_assertion_unit(
+            "S13",
+            [
+                "Higher crude oil prices before 2022 significantly raise farm input and import prices,",
+                "whereas the food CPI response stays below 0.017 percent and is not significant.",
+            ],
+        )
+        self.assertEqual(errs_clean_s13, [])
+
     def test_clean_two_sentence_and_warranted_because_pass(self):
         errs2, _ = audit_assertion_unit(
             "S2",

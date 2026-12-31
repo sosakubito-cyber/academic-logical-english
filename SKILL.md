@@ -63,7 +63,7 @@ Never draft a multi-clause sentence first and hope the connective works. Work st
 
 ---
 
-## 4. Seven Machine Gates + Local RTX 5090 Neural Prose Critics (`scripts/audit_logical_english.py`)
+## 4. Eight Machine Gates + Local RTX 5090 Neural Prose Critics (`scripts/audit_logical_english.py`)
 
 Run `audit_logical_english.py` on any `.pptx` slide deck, `.md` text, or JSON assertion manifest (with optional `--ledger logic_ledger.json` and `--neural-critics`):
 
@@ -80,6 +80,7 @@ Run `audit_logical_english.py` on any `.pptx` slide deck, `.md` text, or JSON as
    - **Zero gerund-clause subjects**: Never open with `"Ordering Brent before retail gasoline separates..."` or `"Holding gasoline on its path measures..."`; write `"Brent enters the VAR before retail gasoline prices..."` or `"The counterfactual holds..."`.
    - **Zero mid-subject comma interruptions**: Never split a grammatical subject from its finite verb with commas (`"The total response, 0.0028 percent, is..."` or `"consumer food, with little direct energy, rises..."`).
 7. **`L7_NEURAL_PROSE_CRITICS` (`--neural-critics`)**: Directly bridges to the local RTX 5090 `econ-journal-writing` & `aer-manuscript-craft` neural models (`sentence_critic_v1 >= 0.85`, `first_pass_clarity_v2 >= 0.80`, `register_roberta_v1 >= 0.90`) when installed on the machine, guaranteeing published-journal English naturalness and first-pass comprehension!
+8. **`L8_NO_VAGUE_SCORECARD`**: Bans vague hypothesis-scorecard hedging (`"partially support(ed)"`, `"partly supported"`, `"mixed support"`, `"mixed evidence"`). Preview and conclusion assertions must state **explicitly what is genuinely statistically significant across models, what is not statistically significant (or specification-dependent), and what the single core substantive message of the paper is**.
 
 ### CLI Usage
 
