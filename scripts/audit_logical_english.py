@@ -33,6 +33,11 @@ millwright-labs/minto-pyramid-skill):
                                   prose paragraphs (>=35 words) sentence-by-sentence and paragraph-wide for
                                   consistent sentence lengths, zero inline citations or parenthetical stat
                                   smuggling, zero clumsy country/entity self-echo, and bridges to econ-journal-writing.
+  L10_OUTCOME_FIRST_ORDERING    : Enforces primary-outcome-first variable ordering when ledger specifies
+                                  primary_outcome_terms and secondary_mechanism_terms: forbids secondary/upstream
+                                  mechanism terms (e.g. farm inputs, import prices) on the upfront Abstract slide
+                                  and requires primary outcome terms (e.g. food prices, food CPI) to appear
+                                  before secondary mechanism terms across assertions.
 """
 from __future__ import annotations
 
@@ -566,6 +571,61 @@ print(json.dumps(out))
     return n_errs, summary
 
 
+def audit_outcome_first_ordering(
+    unit_id: str,
+    lines: list[str],
+    ledger_policy: dict[str, Any] | None,
+    ledger_entry: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Enforce L10: keep upfront Abstract focused on primary outcome Y (zero abrupt upstream/secondary mechanism variables) and order Y before secondary mechanisms across slides."""
+    if not ledger_policy:
+        return []
+    primary_terms = [t.lower() for t in (ledger_policy.get("primary_outcome_terms") or []) if t]
+    secondary_terms = [t.lower() for t in (ledger_policy.get("secondary_mechanism_terms") or []) if t]
+    abstract_id = str(ledger_policy.get("abstract_slide_id") or "")
+    if not secondary_terms:
+        return []
+
+    low_text = " ".join(ln.strip() for ln in lines if ln and ln.strip()).lower()
+    sec_hits: list[tuple[int, str]] = []
+    for st in secondary_terms:
+        m = re.search(r"\b" + re.escape(st) + r"\b", low_text)
+        if m:
+            sec_hits.append((m.start(), st))
+    if not sec_hits:
+        return []
+    sec_hits.sort(key=lambda x: x[0])
+    first_sec_pos, first_sec_term = sec_hits[0]
+
+    errors: list[dict[str, Any]] = []
+    base_uid = unit_id.split("_BODY")[0]
+    if abstract_id and base_uid == abstract_id:
+        errors.append({
+            "gate": "L10_OUTCOME_FIRST_ORDERING",
+            "unit": unit_id,
+            "msg": f"Secondary/upstream variable '{first_sec_term}' appears on upfront Abstract slide {abstract_id}; keep the Abstract focused strictly on the primary outcome ({primary_terms[:3]}) before introducing supply-chain mechanisms",
+        })
+        return errors
+
+    if ledger_entry and ledger_entry.get("allow_mechanism_first"):
+        return []
+
+    if primary_terms:
+        pri_positions = [
+            m.start()
+            for pt in primary_terms
+            for m in [re.search(r"\b" + re.escape(pt) + r"\b", low_text)]
+            if m is not None
+        ]
+        if pri_positions and min(pri_positions) > first_sec_pos:
+            errors.append({
+                "gate": "L10_OUTCOME_FIRST_ORDERING",
+                "unit": unit_id,
+                "msg": f"Secondary/upstream variable '{first_sec_term}' appears before primary outcome ({primary_terms[:3]}) in '{low_text[:85]}'; state the primary outcome first",
+            })
+    return errors
+
+
 def audit_target(
     target_path: Path,
     main_slides: int | None = None,
@@ -573,8 +633,15 @@ def audit_target(
     use_neural_critics: bool = False,
 ) -> dict[str, Any]:
     ledger_map: dict[str, dict[str, Any]] = {}
+    ledger_policy: dict[str, Any] = {}
     if ledger_path and ledger_path.exists():
         raw_ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+        if isinstance(raw_ledger, dict):
+            ledger_policy = {
+                "primary_outcome_terms": raw_ledger.get("primary_outcome_terms") or [],
+                "secondary_mechanism_terms": raw_ledger.get("secondary_mechanism_terms") or [],
+                "abstract_slide_id": raw_ledger.get("abstract_slide_id") or "",
+            }
         entries = raw_ledger.get("slides") if isinstance(raw_ledger, dict) and "slides" in raw_ledger else raw_ledger
         if isinstance(entries, list):
             for item in entries:
@@ -591,6 +658,7 @@ def audit_target(
         units = extract_pptx_top_assertions(target_path, main_slides=main_slides)
         for uid, sidx, lines in units:
             errs, warns = audit_assertion_unit(uid, lines, ledger_map.get(uid))
+            errs.extend(audit_outcome_first_ordering(uid, lines, ledger_policy, ledger_map.get(uid)))
             for e in errs:
                 e["slide"] = sidx
             for w in warns:
@@ -600,7 +668,11 @@ def audit_target(
             checked_units.append({"unit": uid, "slide": sidx, "lines": lines})
         for buid, sidx, blines in extract_pptx_prose_paragraphs(target_path, main_slides=main_slides):
             berrs, bwarns, bneural = audit_prose_paragraph(buid, blines, slide_idx=sidx)
+            o_errs = audit_outcome_first_ordering(buid, blines, ledger_policy, ledger_map.get(buid.split("_BODY")[0]))
+            for oe in o_errs:
+                oe["slide"] = sidx
             all_errors.extend(berrs)
+            all_errors.extend(o_errs)
             all_warnings.extend(bwarns)
             checked_units.extend(bneural)
     else:

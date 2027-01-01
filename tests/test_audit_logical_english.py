@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.audit_logical_english import audit_assertion_unit, audit_prose_paragraph
+from scripts.audit_logical_english import audit_assertion_unit, audit_outcome_first_ordering, audit_prose_paragraph
 
 
 class TestAcademicLogicalEnglishAuditor(unittest.TestCase):
@@ -166,6 +166,34 @@ class TestAcademicLogicalEnglishAuditor(unittest.TestCase):
             ],
         )
         self.assertGreaterEqual(len([e for e in p_errs if e["gate"] == "L9_MEASURED_PROSE_AND_BALANCE"]), 3)
+
+    def test_outcome_first_ordering_forbids_secondary_vars_in_abstract_and_before_primary(self):
+        policy = {
+            "abstract_slide_id": "S2",
+            "primary_outcome_terms": ["food prices", "food cpi"],
+            "secondary_mechanism_terms": ["farm input", "import prices"],
+        }
+        e_abs = audit_outcome_first_ordering(
+            "S2_BODY",
+            ["Farm input and import prices rise significantly, whereas the food CPI does not."],
+            policy,
+        )
+        self.assertEqual(len(e_abs), 1)
+        self.assertEqual(e_abs[0]["gate"], "L10_OUTCOME_FIRST_ORDERING")
+
+        e_inv = audit_outcome_first_ordering(
+            "S12",
+            ["Farm input and import prices rise significantly, whereas the food CPI is not significant."],
+            policy,
+        )
+        self.assertEqual(len(e_inv), 1)
+
+        e_ok = audit_outcome_first_ordering(
+            "S12",
+            ["The food CPI response is not significant, whereas upstream farm input and import prices rise."],
+            policy,
+        )
+        self.assertEqual(e_ok, [])
 
 
 if __name__ == "__main__":
