@@ -284,12 +284,23 @@ def extract_pptx_top_assertions(pptx_path: Path, main_slides: int | None = None)
                     slide_files.append(tgt if tgt.startswith("ppt/") else f"ppt/{tgt.lstrip('/')}")
 
         n_main = main_slides if main_slides is not None else len(slide_files)
+        has_divider = False
         for idx, sf in enumerate(slide_files, start=1):
             if idx == 1:
                 continue
-            uid = f"S{idx}" if idx <= n_main else f"B{idx - n_main}"
             sxml = ET.fromstring(z.read(sf))
             spTree = sxml.find("p:cSld/p:spTree", NS)
+            if main_slides is not None and idx == n_main + 1:
+                all_txt = " ".join(
+                    "".join((t.text or "") for t in p_el.findall(".//a:t", NS)).strip()
+                    for p_el in sxml.findall(".//a:p", NS)
+                ).strip()
+                has_tbl_or_pic = (sxml.find(".//a:tbl", NS) is not None) or (sxml.find(".//p:pic", NS) is not None)
+                if not has_tbl_or_pic and all_txt.lower().startswith("appendix"):
+                    has_divider = True
+                    continue
+            b_offset = (n_main + 1) if has_divider else n_main
+            uid = f"S{idx}" if idx <= n_main else f"B{idx - b_offset}"
             best_y = 99.0
             best_lines: list[str] = []
             for child in (list(spTree) if spTree is not None else []):
