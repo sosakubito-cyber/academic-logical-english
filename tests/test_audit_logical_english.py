@@ -195,6 +195,16 @@ class TestAcademicLogicalEnglishAuditor(unittest.TestCase):
         )
         self.assertEqual(e_ok, [])
 
+    def test_telegraphic_omissions_with_inflation_and_food_cpi_not_significant_fail_l9(self):
+        for bad in [
+            ["A counterfactual separates the retail gasoline channel from other channels.",
+             "The food CPI rise is positive in all models and significant with inflation."],
+            ["The food CPI is not significant; fish, meats, oils, and upstream inputs rise."],
+            ["In the model, the response is 0.0217 percent when inflation enters."],
+        ]:
+            errs, _ = audit_assertion_unit("T_OMIT", bad)
+            self.assertIn("L9_MEASURED_PROSE_AND_BALANCE", {e["gate"] for e in errs})
+
 
 if __name__ == "__main__":
     unittest.main()

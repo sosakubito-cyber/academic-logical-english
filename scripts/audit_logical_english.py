@@ -132,6 +132,21 @@ NOVELTY_BOAST_PATTERNS = [
      "Novelty boast ('first study to...'); state the concrete identification or decomposition directly"),
 ]
 
+TELEGRAPHIC_OMISSION_PATTERNS = [
+    (re.compile(r"\bsignificant\s+(?:only\s+)?with(?:out)?\s+inflation\b", re.I),
+     "Truncated model specification ('significant with(out) inflation'); write 'significant in the model with(out) inflation' or 'when the model includes inflation'"),
+    (re.compile(r"\bwhen\s+inflation\s+enters\b", re.I),
+     "Truncated shorthand ('when inflation enters') omits 'the model'; write 'in the model with inflation' or 'when the model includes inflation and expected inflation'"),
+    (re.compile(r"\bthe\s+(?:aggregate\s+)?(?:food\s+)?(?:cpi|index|prices?)\s+(?:is|are)\s+(?:not\s+)?(?:statistically\s+)?significant\b", re.I),
+     "Omitted 'response/rise/effect' ('The food CPI is [not] significant'); a price index itself is not significant, its response or rise is"),
+    (re.compile(r"\bmeals\s+out\b(?!\s*side)", re.I),
+     "Clipped phrase 'meals out'; write full 'meals outside the home' or 'eating out'"),
+    (re.compile(r"\(\d+(?:\.\d+)?%?\s+main\)", re.I),
+     "Telegraphic parenthetical '(0.055 main)'; write 'in the main model'"),
+    (re.compile(r"\bat\s+\d+\s+months?\s+and\b[^.?!]{1,40}\bto\s+\d+\s*[,.;]", re.I),
+     "Omitted unit 'months' ('at 12 months and ... to 24,'); write 'months' explicitly"),
+]
+
 CONNECTIVE_EXTRACT_RE = re.compile(
     r"\b(therefore|thus|hence|because|since|whereas|while|consistent\s+with|which\s+(?:means|shows|explains|implies|reflects|measures))\b"
     r"|(?<=,\s)(so|but)\b",
@@ -240,8 +255,11 @@ def audit_assertion_unit(
         if pat.search(joined):
             errors.append({"gate": "L8_NO_VAGUE_SCORECARD", "unit": unit_id, "msg": f"{msg}: '{joined}'"})
 
-    # L9: Zero promotional novelty boasts ('No prior study...', 'first study to...')
+    # L9: Zero promotional novelty boasts & zero telegraphic shorthand omissions
     for pat, msg in NOVELTY_BOAST_PATTERNS:
+        if pat.search(joined):
+            errors.append({"gate": "L9_MEASURED_PROSE_AND_BALANCE", "unit": unit_id, "msg": f"{msg}: '{joined}'"})
+    for pat, msg in TELEGRAPHIC_OMISSION_PATTERNS:
         if pat.search(joined):
             errors.append({"gate": "L9_MEASURED_PROSE_AND_BALANCE", "unit": unit_id, "msg": f"{msg}: '{joined}'"})
 
