@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.audit_logical_english import audit_assertion_unit
+from scripts.audit_logical_english import audit_assertion_unit, audit_prose_paragraph
 
 
 class TestAcademicLogicalEnglishAuditor(unittest.TestCase):
@@ -142,6 +142,30 @@ class TestAcademicLogicalEnglishAuditor(unittest.TestCase):
             },
         )
         self.assertEqual(errs3, [])
+
+    def test_no_prior_boast_and_unbalanced_abstract_paragraph_fail_l9(self):
+        errs_boast, _ = audit_assertion_unit(
+            "S2",
+            [
+                "No prior study splits how oil shocks reach food prices through gasoline.",
+                "In Japan, oil shocks significantly raise farm inputs, not the food CPI.",
+            ],
+        )
+        self.assertIn("L9_MEASURED_PROSE_AND_BALANCE", {e["gate"] for e in errs_boast})
+
+        p_errs, _, _ = audit_prose_paragraph(
+            "S2_BODY",
+            [
+                "Earlier studies find limited oil effects on retail food prices, and no study splits",
+                "how an oil price shock reaches food prices through retail gasoline prices.",
+                "Because Japan imports over 99 percent of its crude oil, I test this channel in Japan.",
+                "From 2005 to 2021, I estimate a structural VAR with Brent in yen and gasoline prices,",
+                "and apply Sims and Zha (2006) because the VAR alone gives only the total oil effect.",
+                "Farm input and import prices rise significantly (0.08 to 0.31 percent), as do retail",
+                "fish, meats, and oils, whereas the food CPI rises by 0.003 percent (not significant).",
+            ],
+        )
+        self.assertGreaterEqual(len([e for e in p_errs if e["gate"] == "L9_MEASURED_PROSE_AND_BALANCE"]), 3)
 
 
 if __name__ == "__main__":

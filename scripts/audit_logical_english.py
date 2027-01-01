@@ -29,6 +29,10 @@ millwright-labs/minto-pyramid-skill):
   L8_NO_VAGUE_SCORECARD         : Bans vague hypothesis-scorecard hedging ('partially supported', 'partly support',
                                   'mixed support/evidence') so opening preview and conclusion assertions state
                                   explicitly what is statistically significant, what is not, and the core message.
+  L9_MEASURED_PROSE_AND_BALANCE : Bans novelty boasts ('No prior study...', 'first study to...'), audits body
+                                  prose paragraphs (>=35 words) sentence-by-sentence and paragraph-wide for
+                                  consistent sentence lengths, zero inline citations or parenthetical stat
+                                  smuggling, zero clumsy country/entity self-echo, and bridges to econ-journal-writing.
 """
 from __future__ import annotations
 
@@ -114,6 +118,13 @@ VAGUE_SCORECARD_PATTERNS = [
      "Vague hypothesis-scorecard hedging ('partially/partly supported') hides what is genuinely statistically significant vs. not significant and obscures the core message; name the exact significant and insignificant findings directly"),
     (re.compile(r"\bmixed\s+(?:support|evidence)\b", re.I),
      "Vague scorecard hedging ('mixed support/evidence') obscures which concrete estimates are statistically significant vs. not significant; state the exact contrast directly"),
+]
+
+NOVELTY_BOAST_PATTERNS = [
+    (re.compile(r"\b(?:no|zero)\s+(?:prior|previous|earlier|existing)\s+(?:study|studies|paper|papers|research|work|literature)\b", re.I),
+     "Novelty boast ('No prior study...') is overly strong and promotional for measured economics prose; state concretely what this study examines or name the specific closest paper"),
+    (re.compile(r"\bfirst\s+(?:study|paper|work|analysis)\s+to\b", re.I),
+     "Novelty boast ('first study to...'); state the concrete identification or decomposition directly"),
 ]
 
 CONNECTIVE_EXTRACT_RE = re.compile(
@@ -224,6 +235,11 @@ def audit_assertion_unit(
         if pat.search(joined):
             errors.append({"gate": "L8_NO_VAGUE_SCORECARD", "unit": unit_id, "msg": f"{msg}: '{joined}'"})
 
+    # L9: Zero promotional novelty boasts ('No prior study...', 'first study to...')
+    for pat, msg in NOVELTY_BOAST_PATTERNS:
+        if pat.search(joined):
+            errors.append({"gate": "L9_MEASURED_PROSE_AND_BALANCE", "unit": unit_id, "msg": f"{msg}: '{joined}'"})
+
     # L5: Optional Key-Concept & Connective Warrant Ledger verification
     if ledger_entry is not None:
         anchors = ledger_entry.get("load_bearing_keywords") or []
@@ -321,6 +337,137 @@ def extract_pptx_top_assertions(pptx_path: Path, main_slides: int | None = None)
                     best_lines = paras
             units.append((uid, idx, best_lines))
     return units
+
+
+def audit_prose_paragraph(
+    unit_id: str,
+    lines: list[str],
+    slide_idx: int | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Audit a multi-sentence body prose paragraph (e.g. Slide 2 1-paragraph Abstract overview)."""
+    errors: list[dict[str, Any]] = []
+    warnings: list[dict[str, Any]] = []
+    clean_lines = [ln.strip() for ln in lines if ln and ln.strip()]
+    para = " ".join(clean_lines)
+    if not para:
+        return errors, warnings, []
+
+    sents = [s.strip() for s in re.split(r"(?<=[.?!])\s+", para) if s.strip()]
+    neural_units: list[dict[str, Any]] = [{"unit": unit_id, "lines": [para]}]
+    if slide_idx is not None:
+        neural_units[0]["slide"] = slide_idx
+
+    # Paragraph-level boast, citation, and parenthetical stat-smuggling checks
+    for pat, msg in NOVELTY_BOAST_PATTERNS:
+        if pat.search(para):
+            errors.append({"gate": "L9_MEASURED_PROSE_AND_BALANCE", "unit": unit_id, "msg": f"{msg}: '{para[:90]}'"})
+
+    if re.search(r"\([12]\d{3}[a-z]?\)", para):
+        errors.append({
+            "gate": "L9_MEASURED_PROSE_AND_BALANCE",
+            "unit": unit_id,
+            "msg": f"Inline author-year citation inside Abstract overview paragraph violates journal abstract norms; name the method ('a counterfactual') without year citations: '{para[:90]}'",
+        })
+
+    if re.search(r"\((?:not\s+(?:statistically\s+)?significant|n\.s\.|[^)]{0,32}\d+(?:\.\d+)?\s+percent[^)]{0,20})\)", para, re.I):
+        errors.append({
+            "gate": "L9_MEASURED_PROSE_AND_BALANCE",
+            "unit": unit_id,
+            "msg": f"Parenthetical stat/significance smuggling inside Abstract paragraph; integrate numbers and statistical significance smoothly into grammatical clauses: '{para[:90]}'",
+        })
+
+    # Per-sentence syntax, logic, and entity self-echo checks
+    sent_lens: list[int] = []
+    for si, s in enumerate(sents, start=1):
+        suid = f"{unit_id}_S{si}"
+        s_errs, s_warns = audit_assertion_unit(suid, [s], None)
+        errors.extend(s_errs)
+        warnings.extend(s_warns)
+        sent_lens.append(len(s.split()))
+        nu: dict[str, Any] = {"unit": suid, "lines": [s]}
+        if slide_idx is not None:
+            nu["slide"] = slide_idx
+        neural_units.append(nu)
+
+        if re.search(r"\b(?:Because|Since|As)\s+(Japan|the\s+United\s+States|[A-Z][a-z]{3,})\b[^.?!]{0,95}\bin\s+\1\b", s):
+            errors.append({
+                "gate": "L9_MEASURED_PROSE_AND_BALANCE",
+                "unit": suid,
+                "msg": f"Clumsy within-sentence proper-noun self-echo ('Because X ..., ... in X.'): '{s}'",
+            })
+
+    # Sentence-length balance check across paragraph sentences
+    if len(sent_lens) >= 3:
+        mean_w = sum(sent_lens) / len(sent_lens)
+        min_w, max_w = min(sent_lens), max(sent_lens)
+        if min_w < 16 or (mean_w > 0 and min_w / mean_w < 0.72) or (max_w - min_w > 11):
+            errors.append({
+                "gate": "L9_MEASURED_PROSE_AND_BALANCE",
+                "unit": unit_id,
+                "msg": f"Inconsistent sentence lengths across Abstract paragraph (word counts {sent_lens}, min={min_w}, max={max_w}, mean={mean_w:.1f}); keep every sentence balanced (16 to 30 words, min/mean >= 0.72, range <= 11)",
+            })
+
+    if slide_idx is not None:
+        for e in errors:
+            e.setdefault("slide", slide_idx)
+        for w in warnings:
+            w.setdefault("slide", slide_idx)
+
+    return errors, warnings, neural_units
+
+
+def extract_pptx_prose_paragraphs(pptx_path: Path, main_slides: int | None = None) -> list[tuple[str, int, list[str]]]:
+    """Extract multi-sentence body prose paragraphs (`1.05 <= y < 6.70 in`, `>= 35` words, non-table) from a .pptx deck."""
+    body_units: list[tuple[str, int, list[str]]] = []
+    with zipfile.ZipFile(pptx_path) as z:
+        pres_xml = ET.fromstring(z.read("ppt/presentation.xml"))
+        pres_rels = ET.fromstring(z.read("ppt/_rels/presentation.xml.rels"))
+        rid_to_target = {rel.get("Id"): rel.get("Target") for rel in pres_rels}
+        slide_files: list[str] = []
+        sldIdLst = pres_xml.find("p:sldIdLst", NS)
+        if sldIdLst is not None:
+            for sldId in sldIdLst:
+                rid = sldId.get(f"{{{NS['r']}}}id")
+                tgt = rid_to_target.get(rid, "")
+                if tgt:
+                    slide_files.append(tgt if tgt.startswith("ppt/") else f"ppt/{tgt.lstrip('/')}")
+
+        n_main = main_slides if main_slides is not None else len(slide_files)
+        has_divider = False
+        for idx, sf in enumerate(slide_files, start=1):
+            if idx == 1:
+                continue
+            sxml = ET.fromstring(z.read(sf))
+            spTree = sxml.find("p:cSld/p:spTree", NS)
+            if main_slides is not None and idx == n_main + 1:
+                all_txt = " ".join(
+                    "".join((t.text or "") for t in p_el.findall(".//a:t", NS)).strip()
+                    for p_el in sxml.findall(".//a:p", NS)
+                ).strip()
+                has_tbl_or_pic = (sxml.find(".//a:tbl", NS) is not None) or (sxml.find(".//p:pic", NS) is not None)
+                if not has_tbl_or_pic and all_txt.lower().startswith("appendix"):
+                    has_divider = True
+                    continue
+            b_offset = (n_main + 1) if has_divider else n_main
+            uid = f"S{idx}" if idx <= n_main else f"B{idx - b_offset}"
+            for child in (list(spTree) if spTree is not None else []):
+                if child.tag.split("}")[-1] != "sp" or child.find(".//a:tbl", NS) is not None:
+                    continue
+                xfrm = child.find(".//a:xfrm", NS)
+                off = xfrm.find("a:off", NS) if xfrm is not None else None
+                if off is None:
+                    continue
+                y = int(off.get("y", "0")) / EMU_PER_INCH
+                if not (1.05 <= y < 6.70):
+                    continue
+                paras = [
+                    "".join((t.text or "") for t in p_el.findall(".//a:t", NS)).strip()
+                    for p_el in child.findall(".//a:p", NS)
+                ]
+                paras = [p for p in paras if p]
+                if len(" ".join(paras).split()) >= 35:
+                    body_units.append((f"{uid}_BODY", idx, paras))
+    return body_units
 
 
 def run_neural_prose_critics(
@@ -451,6 +598,11 @@ def audit_target(
             all_errors.extend(errs)
             all_warnings.extend(warns)
             checked_units.append({"unit": uid, "slide": sidx, "lines": lines})
+        for buid, sidx, blines in extract_pptx_prose_paragraphs(target_path, main_slides=main_slides):
+            berrs, bwarns, bneural = audit_prose_paragraph(buid, blines, slide_idx=sidx)
+            all_errors.extend(berrs)
+            all_warnings.extend(bwarns)
+            checked_units.extend(bneural)
     else:
         data = json.loads(target_path.read_text(encoding="utf-8"))
         items = data.get("slides") if isinstance(data, dict) and "slides" in data else data
