@@ -205,6 +205,36 @@ class TestAcademicLogicalEnglishAuditor(unittest.TestCase):
             errs, _ = audit_assertion_unit("T_OMIT", bad)
             self.assertIn("L9_MEASURED_PROSE_AND_BALANCE", {e["gate"] for e in errs})
 
+    def test_claim_findings_first_flags_defeatist_opening_and_allows_method_gap(self):
+        for defeatist in [
+            ["In the main model, the total food CPI rise of 0.0028 percent is not significant,",
+             "whereas the gasoline price part is significant in the model with inflation."],
+            ["The total food CPI response is small and not significant in our main model,",
+             "becoming significant only when the model includes inflation."],
+        ]:
+            errs, _ = audit_assertion_unit("S7_MODEST", defeatist)
+            self.assertIn("L11_CLAIM_FINDINGS_FIRST", {e["gate"] for e in errs})
+
+        # Positive-first empirical claiming + transparent caveat passes
+        errs_pos, _ = audit_assertion_unit(
+            "S7_POS",
+            [
+                "The food CPI rises significantly through gasoline in the model with inflation.",
+                "However, the 90 percent intervals include zero in the model without inflation.",
+            ],
+        )
+        self.assertEqual(errs_pos, [])
+
+        # Situational explanation of why a standard baseline method alone is not enough MUST pass
+        errs_method, _ = audit_assertion_unit(
+            "S6_METHOD",
+            [
+                "A standard VAR gives only the total effect when oil and gasoline move together.",
+                "The counterfactual holds retail gasoline at zero to separate the two channels.",
+            ],
+        )
+        self.assertEqual(errs_method, [])
+
 
 if __name__ == "__main__":
     unittest.main()

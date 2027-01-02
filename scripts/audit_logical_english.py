@@ -147,6 +147,19 @@ TELEGRAPHIC_OMISSION_PATTERNS = [
      "Omitted unit 'months' ('at 12 months and ... to 24,'); write 'months' explicitly"),
 ]
 
+CLAIM_FINDINGS_FIRST_PATTERNS = [
+    (re.compile(r"\b(?:response|effect|rise|pass-through|impact)s?\s+(?:is|are)\s+small\s+and\s+not\s+(?:statistically\s+)?significant\b", re.I),
+     "Self-deprecating result framing ('small and not significant'); claim positive/significant findings first and report non-significance in other specifications transparently without disparaging your own estimates"),
+    (re.compile(r"\bbecoming\s+(?:statistically\s+)?significant\s+only\s+(?:when|in|if)\b", re.I),
+     "Apologetic result framing ('becoming significant only when/in...'); lead positively with the specification where the finding is significant, then state the boundary in other models"),
+    (re.compile(
+        r"^(?:(?!\.\s)[^?!])*?\b(?:response|effect|rise|impact)\b(?:(?!\.\s)[^?!])*?\bis\s+not\s+(?:statistically\s+)?significant\b"
+        r"(?:(?!\.\s)[^?!])*?,\s*(?:whereas|while|but)\b(?:(?!\.\s)[^?!])*?\b(?:is\s+(?:statistically\s+)?significant|rises?\s+significantly)\b",
+        re.I,
+    ),
+     "Negative-first result opening leads with 'is not significant' before the positive finding; flip clause order so the statistically significant discovery leads and the non-significant boundary follows"),
+]
+
 CONNECTIVE_EXTRACT_RE = re.compile(
     r"\b(therefore|thus|hence|because|since|whereas|while|consistent\s+with|which\s+(?:means|shows|explains|implies|reflects|measures))\b"
     r"|(?<=,\s)(so|but)\b",
@@ -262,6 +275,11 @@ def audit_assertion_unit(
     for pat, msg in TELEGRAPHIC_OMISSION_PATTERNS:
         if pat.search(joined):
             errors.append({"gate": "L9_MEASURED_PROSE_AND_BALANCE", "unit": unit_id, "msg": f"{msg}: '{joined}'"})
+
+    # L11: Claim legitimate empirical findings first (while preserving baseline-method gap motivation)
+    for pat, msg in CLAIM_FINDINGS_FIRST_PATTERNS:
+        if pat.search(joined):
+            errors.append({"gate": "L11_CLAIM_FINDINGS_FIRST", "unit": unit_id, "msg": f"{msg}: '{joined}'"})
 
     # L5: Optional Key-Concept & Connective Warrant Ledger verification
     if ledger_entry is not None:
